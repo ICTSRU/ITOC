@@ -1,5 +1,14 @@
 # Changelog — ITOC Index
 
+## [3.10] — 2026-12-02 — Security remediation (staged, not yet deployed)
+### Security
+- **Finding #1** — removed `links.js` (dead code, unreferenced by any page — live links are served from the `Links` sheet since v2.0) and 7 hardcoded internal-network/admin-portal entries (MOE ×5, Moodle Test, Digital Signature, Power BI Server) from `Code.gs`'s one-time seed array. These never appeared on the live page (seed data only) but were readable by anyone with repo access.
+- **Finding #1** — the Access Monitor's admin-only `/exec` URL is no longer a hardcoded constant; it is read from a Script Property (`MONITOR_URL`) set once per deployment.
+- **Finding #7** — added `sanitizeForSheet_()` (formula-injection guard) and applied it to every `appendRow()`/`setValue()` call that writes client-supplied text (`trackClick`, `toggleFavorite`, `reportLink`, `saveUser`, `requestAccess`).
+- **Finding #9** — added `rateLimited_()` (CacheService-backed) and applied per-user limits to `trackClick` (120/min), `toggleFavorite` (60/min) and `requestAccess` (5/hour), in addition to the existing 10-minute/6-hour throttles.
+- Redacted the historical plaintext web-app URL in this file's `[2.0]` entry (see SECURITY.md for the git-history scope).
+- See `SECURITY.md` for the full findings register, before/after comparison, deployment & rollback plan, and acceptance checklist. **This version is staged on branch `security/owasp-remediation-2026-12` — not merged to `main` and not deployed.**
+
 ## [3.9] — 2026-11-17
 ### Added
 - **Request access** on the "not on the access list" screen — a university account (@sr.edu.sa) that is blocked can now press **اطلب صلاحية الدخول · Request access**; the owner (m.elmahdy@sr.edu.sa) receives an email with the requester's address, time, and a link to the user-management page, and the request is logged to an `AccessRequests` sheet. Repeated presses are throttled to one email per 10 minutes, and the screen confirms "تم إرسال طلبك إلى مدير المنصة".
@@ -100,7 +109,7 @@
 - Server-side check: the page is rendered only for `@sr.edu.sa` accounts; others see an "access restricted" page.
 - Links now live in a **Google Sheet** (`Sections`, `Links`) instead of `links.js` — add/edit/hide a link by editing a row; no GitHub commit or new version needed.
 - Signed-in user e-mail shown in the top bar.
-- Web app URL: https://script.google.com/a/macros/sr.edu.sa/s/AKfycbzZ1i1Lt1Y60Gnyr5QYFbJaxQ73IYf12mVnpBHxxQbfyKCc4cyg7RwxFAlcN9SYAYQV/exec
+- Web app URL: [redacted 2026-12 — see SECURITY.md §2 for the history-sanitization/rotation plan; this value is still readable in older commits]
 - GitHub repository now holds only a redirect page (`github-redirect/`, URL configured) — `links.js` and internal URLs removed from the public repo.
 ### Added
 - `ITOC` menu in the sheet: one-click setup that creates and fills both sheets with all 66 links (v1.8 content), cache refresh, show web-app URL.

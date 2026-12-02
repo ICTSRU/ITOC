@@ -1,0 +1,58 @@
+name: Security scan (Semgrep + Gitleaks)
+
+# Finding #13. Static-analysis and secret-scanning on every push/PR, plus a weekly
+# scheduled run so new rule coverage gets applied to existing code without a push.
+# Read-only: never deploys, never pushes, never writes to the repo.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    container:
+      image: returntocorp/semgrep:1.96.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep
+        run: |
+          semgrep scan \
+            --config p/owasp-top-ten \
+            --config p/javascript \
+            --config p/secrets \
+            --sarif --output semgrep.sarif \
+            apps-script/ index.html github-redirect/
+          # Fail the job on findings only after the SARIF is written (so it still uploads).
+          semgrep scan --config p/owasp-top-ten --config p/javascript --config p/secrets \
+            --error apps-script/ index.html github-redirect/
+      - name: Upload SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-results
+          path: semgrep.sarif
+          retention-days: 30
+
+  gitleaks:
+    name: Gitleaks (secret scanning)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # scan full history, not just the current commit
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: true
+          GITLEAKS_ENABLE_SUMMARY: true

@@ -16,6 +16,11 @@ concurrency:
   group: appsscript-deploy
   cancel-in-progress: false  # never interrupt a deploy mid-push
 
+# SECURITY (Finding #11): default GITHUB_TOKEN to read-only. This job never pushes
+# to the repo or opens PRs/releases, so it needs nothing more.
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
