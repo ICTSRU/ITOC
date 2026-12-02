@@ -181,6 +181,7 @@ function getFavorites_(email) {
 function toggleFavorite(url, name) {
   const email = currentUser_();
   if (!email || !url) throw new Error('غير مصرح');
+  if (rateLimited_('fav_' + email, 60, 60)) throw new Error('محاولات كثيرة جدًا، حاول لاحقًا.'); // Finding #9
   url = String(url).slice(0, 500);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -195,7 +196,7 @@ function toggleFavorite(url, name) {
       if (String(r[1]) === url) found = i;
     });
     if (found !== -1) sh.deleteRow(found + 2);
-    else if (mine < FAV_MAX) sh.appendRow([email, url, String(name || '').slice(0, 120), new Date()]);
+    else if (mine < FAV_MAX) sh.appendRow([email, sanitizeForSheet_(url), sanitizeForSheet_(String(name || '').slice(0, 120)), new Date()]);
     else throw new Error('الحد الأقصى ' + FAV_MAX + ' رابطًا في المفضلة');
     CacheService.getScriptCache().remove('fav_' + email);
   } finally { lock.releaseLock(); }
@@ -217,7 +218,7 @@ function reportLink(url, name, note) {
   const now = new Date();
   const f = p => Utilities.formatDate(now, LOG_TIMEZONE, p);
   sheet_(SHEET_REPORTS, REPORT_HEADERS, [170, 100, 80, 240, 200, 360, 300, 90], '#c0392b')
-    .appendRow([now, f('yyyy-MM-dd'), f('HH:mm:ss'), email, name, url, note, 'open']);
+    .appendRow([now, f('yyyy-MM-dd'), f('HH:mm:ss'), email, sanitizeForSheet_(name), sanitizeForSheet_(url), sanitizeForSheet_(note), 'open']);
 
   try {
     const st = getStatus_()[url];

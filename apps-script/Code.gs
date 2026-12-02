@@ -10,10 +10,17 @@
  * =====================================================================
  */
 
-const APP_VERSION    = '3.9';
+const APP_VERSION    = '3.10';
 const ALLOWED_DOMAIN = 'sr.edu.sa';
 const HOME_LANDING   = 'https://ictsru.github.io/ITOC/'; // branded sign-in page; #sso-off = sign out
-const MONITOR_URL    = 'https://script.google.com/a/macros/sr.edu.sa/s/AKfycbxnU4sNI_T-ro4lF-JGVtH1xxoa-_Bn50-RVYJo7z6oLC-4c7n-aY1nbDwmTWYphq5H/exec'; // ITOC Access Monitor (admins)
+// SECURITY (2026-12, Finding #1): the Access Monitor's exec URL is no longer a literal
+// constant in this public repo. Set it once per deployment via:
+//   Project Settings ▸ Script properties ▸ MONITOR_URL = <the monitor's /exec URL>
+// monitorUrl_() reads it at runtime; admins simply see no monitor link if it's unset.
+function monitorUrl_() {
+  try { return PropertiesService.getScriptProperties().getProperty('MONITOR_URL') || ''; }
+  catch (e) { return ''; }
+}
 const SHEET_SECTIONS = 'Sections';
 const SHEET_LINKS    = 'Links';
 const CACHE_KEY      = 'itoc_data_v34';
@@ -125,7 +132,7 @@ function doGet(e) {
   t.isAdmin   = admin;
   t.statsUrl  = baseUrl ? baseUrl + '?page=stats' : '';
   t.usersUrl  = (admin && baseUrl) ? baseUrl + '?page=users' : '';
-  t.monitorUrl = admin ? MONITOR_URL : '';
+  t.monitorUrl = admin ? monitorUrl_() : '';
   t.signoutUrl = HOME_LANDING + '#sso-off';
 
   const out = t.evaluate()
@@ -278,7 +285,7 @@ function saveUser(u) {
     if (v === email) { rowIdx = i + 2; break; }
     if (!v && firstEmpty < 0) firstEmpty = i + 2;
   }
-  const values = [[email, String(u.name || ''), role, active, String(u.notes || '')]];
+  const values = [[email, sanitizeForSheet_(String(u.name || '')), role, active, sanitizeForSheet_(String(u.notes || ''))]];
   if (rowIdx < 0) {
     rowIdx = firstEmpty > 0 ? firstEmpty : Math.max(last, 1) + 1;
     sh.getRange(rowIdx, 4).insertCheckboxes();
@@ -336,6 +343,7 @@ function requestAccess(note) {
   const cache = CacheService.getScriptCache();
   const key = 'req_' + email;
   if (cache.get(key)) return { ok: true, throttled: true };
+  if (rateLimited_('reqacc_' + email, 5, 3600)) return { ok: true, throttled: true }; // Finding #9: hard cap/hour
 
   const when = Utilities.formatDate(new Date(), LOG_TIMEZONE, 'yyyy-MM-dd HH:mm');
   logAccessRequest_(email, note, when);
@@ -367,7 +375,7 @@ function logAccessRequest_(email, note, when) {
     const ss = SpreadsheetApp.getActive(); if (!ss) return;
     let sh = ss.getSheetByName('AccessRequests');
     if (!sh) { sh = ss.insertSheet('AccessRequests'); sh.appendRow(['timestamp', 'email', 'note', 'status']); }
-    sh.appendRow([when || Utilities.formatDate(new Date(), LOG_TIMEZONE, 'yyyy-MM-dd HH:mm'), email, note || '', 'pending']);
+    sh.appendRow([when || Utilities.formatDate(new Date(), LOG_TIMEZONE, 'yyyy-MM-dd HH:mm'), email, sanitizeForSheet_(note || ''), 'pending']);
   } catch (e) {}
 }
 
@@ -392,9 +400,11 @@ function trackClick(url, name) {
   try {
     const email = String(Session.getActiveUser().getEmail() || '').toLowerCase();
     if (accessStatus_(email) !== 'ok' || !url) return false;
+    if (rateLimited_('click_' + email, 120, 60)) return false; // Finding #9: max 120 clicks/min/user
     const now = new Date();
     const f = p => Utilities.formatDate(now, LOG_TIMEZONE, p);
-    getClickSheet_().appendRow([now, f('yyyy-MM-dd'), f('HH:mm:ss'), email, String(name || '').slice(0, 120), String(url).slice(0, 500)]);
+    getClickSheet_().appendRow([now, f('yyyy-MM-dd'), f('HH:mm:ss'), email,
+      sanitizeForSheet_(String(name || '').slice(0, 120)), sanitizeForSheet_(String(url).slice(0, 500))]);
     return true;
   } catch (e) { console.error('trackClick failed: ' + e); return false; }
 }
@@ -583,6 +593,34 @@ function safeJson_(obj) {
   return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 }
 
+/* ------------------- SECURITY (2026-12): hardening helpers ------------------ */
+
+/** Finding #7 \u2014 spreadsheet formula-injection guard.
+ *  Any string coming from google.script.run (user input) that will be written with
+ *  appendRow()/setValue() must pass through this first. A leading =, +, -, @, tab or
+ *  CR is how a cell value turns into a formula when a sheet is opened/exported; we
+ *  neutralise it with a leading apostrophe (forces Sheets to treat it as plain text)
+ *  without changing what the reader sees. */
+function sanitizeForSheet_(v) {
+  let s = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return s;
+}
+
+/** Finding #9 \u2014 simple per-key rate limit backed by CacheService.
+ *  Returns true if the call is allowed (and records it), false if the caller is
+ *  over `max` calls within `windowSeconds`. Fails OPEN on cache errors so a
+ *  CacheService outage never blocks the app \u2014 logging/limits are best-effort. */
+function rateLimited_(key, max, windowSeconds) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const k = 'rl_' + key;
+    const n = Number(cache.get(k) || '0') + 1;
+    cache.put(k, String(n), windowSeconds);
+    return n > max;
+  } catch (e) { return false; }
+}
+
 /* ---------------------------- Sheet tools --------------------------- */
 
 function onOpen() {
@@ -749,21 +787,20 @@ const SEED_LINKS = [
   ["ai", "Grok", "https://grok.com/", "orbit", "", false, false],
   ["ai", "Copilot", "https://copilot.microsoft.com/", "panels-top-left", "", false, false],
   ["ai", "NotebookLM", "https://notebooklm.google.com/", "notebook-tabs", "", false, false],
-  ["moe", "MOE Portal", "http://10.1.107.152:8080/", "log-in", "", false, false],
-  ["moe", "MOE General", "http://10.1.107.152/admin/login", "network", "", false, false],
-  ["moe", "MOE Employee", "http://10.1.107.152/employees/admin/login", "badge-check", "", false, false],
-  ["moe", "MOE Staff", "http://10.1.107.152/teachingstaff/admin/login", "users-round", "", false, false],
-  ["moe", "MOE Institute", "http://10.1.107.152/institute/admin/login", "university", "", false, false],
+  // SECURITY (2026-12): 5 "MOE" rows pointing at internal IP 10.1.107.152 (admin/login
+  // portals) were removed from this public-repo seed array — see SECURITY.md Finding #1.
+  // Internal-only systems must be added through the Links sheet (section "moe"/"test")
+  // after setupSheets() runs, never hardcoded here, so the public repo never carries them.
   ["test", "DMO", "https://drive.google.com/drive/folders/1cdDQ_KihIw5CVE4lTw0QGX5OxeGSnATw?usp=drive_link", "database-zap", "", false, false],
-  ["test", "Moodle Test", "http://10.2.2.111/moodle/login/index.php", "book-copy", "", false, false],
+  // SECURITY (2026-12): "Moodle Test" (10.2.2.111) removed — internal-only address, see SECURITY.md Finding #1.
   ["test", "خدمة المجتمع", "https://community.sr.edu.sa/", "heart-handshake", "", false, false],
   ["test", "السكاكر", "https://mush-sakaker-front.vercel.app/", "building-2", "", false, false],
-  ["test", "Digital Signature", "http://10.1.103.50:81/login?next=/slide/10", "signature", "", false, false],
+  // SECURITY (2026-12): "Digital Signature" (10.1.103.50) removed — internal-only address, see SECURITY.md Finding #1.
   ["test", "دليل الطالب", "https://galaxy-click-56468078.figma.site", "book-marked", "", false, false],
   ["test", "ZIWA", "https://app.ziwo.io/home", "phone-call", "", false, false],
   ["test", "Wati", "https://auth.wati.io/login?authContextID=8f96055103b44931a062cda2b1ed833d&tenantID=476158", "message-circle-more", "", false, false],
   ["test", "Convene", "https://sr-edu-sa.azeusconvene.com/", "presentation", "", false, false],
-  ["test", "Power BI Server", "http://powerbiserver/Reports/browse", "chart-column", "", false, false],
+  // SECURITY (2026-12): "Power BI Server" (bare internal hostname) removed — see SECURITY.md Finding #1.
   ["test", "ESM", "https://sd.sr.edu.sa/ESM.do?type=portal", "waypoints", "", false, false],
   ["test", "n8n", "https://elmahdy2020.app.n8n.cloud/", "workflow", "", false, false],
   ["test", "ICTD Task Netlify", "https://ictdtask.netlify.app", "list-todo", "", false, false],
