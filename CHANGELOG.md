@@ -1,5 +1,12 @@
 # Changelog — ITOC Index
 
+## [4.0] — 2026-12-17 — ITOC favicon / app icon
+### Added
+- Dedicated ITOC icon set (`assets/icons/`): `favicon.ico` + 16/32/48px favicons (no wordmark, for legibility at tiny sizes), 128/192/512px app icons and an iOS `apple-touch-icon` (with the "ITOC" wordmark), plus editable SVG sources and a `site.webmanifest`. Design: navy→teal gradient squircle (ITOC brand colors) with a 2×2 index grid and a highlighted network-node accent.
+- Wired the new icon set into the login landing pages (`index.html`, `github-redirect/index.html`) via `<link rel="icon">` / `apple-touch-icon` / `manifest` tags, replacing the single flat `itoc-logo.png` favicon.
+- Wired a base64-embedded favicon into the main Apps Script hub page (`apps-script/Index.html`), consistent with how the other logos are embedded there.
+- Mirrored `assets/icons/` under `github-redirect/assets/` so the GitHub Pages redirect page resolves the same icons.
+
 ## [3.10] — 2026-12-02 — Security remediation (staged, not yet deployed)
 ### Security
 - **Finding #1** — removed `links.js` (dead code, unreferenced by any page — live links are served from the `Links` sheet since v2.0) and 7 hardcoded internal-network/admin-portal entries (MOE ×5, Moodle Test, Digital Signature, Power BI Server) from `Code.gs`'s one-time seed array. These never appeared on the live page (seed data only) but were readable by anyone with repo access.
