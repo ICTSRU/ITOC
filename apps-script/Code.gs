@@ -10,7 +10,7 @@
  * =====================================================================
  */
 
-const APP_VERSION    = '3.10';
+const APP_VERSION    = '4.0';
 const ALLOWED_DOMAIN = 'sr.edu.sa';
 const HOME_LANDING   = 'https://ictsru.github.io/ITOC/'; // branded sign-in page; #sso-off = sign out
 // SECURITY (2026-12, Finding #1): the Access Monitor's exec URL is no longer a literal

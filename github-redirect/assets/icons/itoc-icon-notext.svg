@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b2545"/>
+      <stop offset="55%" stop-color="#0e3b5c"/>
+      <stop offset="100%" stop-color="#12b3a3"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eaf6f4"/>
+    </linearGradient>
+    <radialGradient id="nodeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#06182b" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- squircle background -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- faint network texture -->
+  <g stroke="#ffffff" stroke-opacity="0.08" stroke-width="2">
+    <line x1="40" y1="90" x2="150" y2="150"/>
+    <line x1="470" y1="430" x2="360" y2="370"/>
+    <line x1="60" y1="440" x2="140" y2="380"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.10">
+    <circle cx="40" cy="90" r="6"/>
+    <circle cx="470" cy="430" r="7"/>
+    <circle cx="60" cy="440" r="5"/>
+  </g>
+
+  <!-- index grid (فهرس الأنظمة والخدمات) -->
+  <g filter="url(#soft)">
+    <rect x="128" y="128" width="112" height="112" rx="26" fill="url(#tile)"/>
+    <rect x="272" y="128" width="112" height="112" rx="26" fill="url(#tile)" fill-opacity="0.92"/>
+    <rect x="128" y="272" width="112" height="112" rx="26" fill="url(#tile)" fill-opacity="0.92"/>
+    <rect x="272" y="272" width="112" height="112" rx="26" fill="url(#tile)" fill-opacity="0.84"/>
+  </g>
+
+  <!-- connecting network lines joining the grid like a node map -->
+  <g stroke="#0e3b5c" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round">
+    <line x1="184" y1="184" x2="328" y2="184"/>
+    <line x1="184" y1="184" x2="184" y2="328"/>
+    <line x1="328" y1="184" x2="328" y2="328"/>
+    <line x1="184" y1="328" x2="328" y2="328"/>
+  </g>
+
+  <!-- accent node mark (ITOC network-node motif) sitting at the hub -->
+  <circle cx="328" cy="184" r="30" fill="url(#nodeGlow)" stroke="#0b2545" stroke-width="6"/>
+  <circle cx="184" cy="184" r="12" fill="#0e3b5c"/>
+  <circle cx="184" cy="328" r="12" fill="#0e3b5c"/>
+  <circle cx="328" cy="328" r="12" fill="#0e3b5c"/>
+
+  <!-- ITOC wordmark -->
+</svg>
