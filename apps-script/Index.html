@@ -196,6 +196,14 @@ body{background:#eceaf2}
 .act.rep:hover{color:#c62828}
 @media (hover:none){.act{opacity:.55}.act.on{opacity:1}}
 
+/* drag-to-reorder (v4.1) — handle lives in .acts beside fav/report, flat view only */
+.act.drag{cursor:grab;touch-action:none}
+.act.drag:active{cursor:grabbing}
+body.grouped-view .act.drag,body.grouped-view .cw .act.drag{display:none}
+#my-favs .act.drag,#top-used .act.drag{display:none}
+.cw.dragging{opacity:.45}
+.cw.dragging .card{outline:2px dashed var(--purple);outline-offset:2px;border-radius:var(--radius)}
+
 /* service status dot on the icon */
 .card .ic{position:relative}
 .sdot{position:absolute;bottom:-3px;inset-inline-end:-3px;width:11px;height:11px;border-radius:50%;border:2px solid var(--card);background:#9e9e9e}
@@ -414,6 +422,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
   window.ITOC_FAVS = <?!= favJson ?>;
   window.ITOC_ANN = <?!= annJson ?>;
   window.ITOC_STATUS = <?!= statusJson ?>;
+  window.ITOC_IS_ADMIN = <?!= isAdmin ? 'true' : 'false' ?>;
 </script>
 <script src="https://unpkg.com/lucide@1.48.0/dist/umd/lucide.min.js"></script>
 <script>
@@ -421,6 +430,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
   "use strict";
   var SECTIONS = window.ITOC_SECTIONS || [], TOP = window.ITOC_TOP || [];
   var FAVS = (window.ITOC_FAVS || []).slice(), ANN = window.ITOC_ANN || [], STATUS = window.ITOC_STATUS || {};
+  var IS_ADMIN = !!window.ITOC_IS_ADMIN;
   var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
   var store = {
     get: function(k){ try { return window.localStorage.getItem(k); } catch (e) { return null; } },
@@ -446,7 +456,9 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
           added:"أُضيف إلى مفضلتك", removed:"أُزيل من مفضلتك", dark:"الوضع الداكن", light:"الوضع الفاتح", langBtn:"EN", langTip:"English",
           close:"إغلاق", statsTip:"الإحصاءات", annLabel:"إعلانات", checked:"آخر فحص",
           users:"إدارة المستخدمين", signout:"تسجيل الخروج", signoutTip:"تسجيل الخروج", usersTip:"إدارة المستخدمين",
-          monitor:"مراقب دخول المنصات", monitorTip:"مراقب دخول المنصات" },
+          monitor:"مراقب دخول المنصات", monitorTip:"مراقب دخول المنصات",
+          dragTip:"اسحب لإعادة ترتيب البطاقات داخل هذا القسم", dragTipAdmin:"اسحب لإعادة الترتيب — سيُحفظ للجميع",
+          orderSaved:"تم حفظ الترتيب للجميع", orderFailed:"تعذّر حفظ الترتيب — حاول مرة أخرى", orderSavedLocal:"تم حفظ ترتيبك الخاص على هذا الجهاز" },
     en: { sections:"Sections", stats:"Statistics (admins)", brand:"IT Operations Center", title:"Systems & Services Index",
           intro:"One access point for the university systems, services, forms and tools run and built by the Executive Directorate of Communications & IT.",
           empty:"No links match your search.", version:"Version",
@@ -463,7 +475,9 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
           added:"Added to favourites", removed:"Removed from favourites", dark:"Dark mode", light:"Light mode", langBtn:"ع", langTip:"العربية",
           close:"Close", statsTip:"Statistics", annLabel:"Announcements", checked:"Last check",
           users:"User Management", signout:"Sign out", signoutTip:"Sign out", usersTip:"User Management",
-          monitor:"Platform Access Monitor", monitorTip:"Platform Access Monitor" }
+          monitor:"Platform Access Monitor", monitorTip:"Platform Access Monitor",
+          dragTip:"Drag to reorder cards within this section", dragTipAdmin:"Drag to reorder — saved for everyone",
+          orderSaved:"Order saved for everyone", orderFailed:"Could not save the order — please try again", orderSavedLocal:"Your own order was saved on this device" }
   };
   var LANG = store.get("itoc_lang") === "en" ? "en" : "ar";
   var t = function(k){ return (T[LANG] && T[LANG][k]) || T.ar[k] || k; };
@@ -573,6 +587,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       '<div class="acts">' +
         '<button type="button" class="act fav' + (fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + fav + '" title="' + esc(fav ? t("favDel") : t("favAdd")) + '" aria-label="' + esc(fav ? t("favDel") : t("favAdd")) + '"><i data-lucide="star"></i></button>' +
         '<button type="button" class="act rep" data-act="report" title="' + esc(t("report")) + '" aria-label="' + esc(t("report")) + '"><i data-lucide="flag"></i></button>' +
+        '<button type="button" class="act drag" data-act="drag" title="' + esc(IS_ADMIN ? t("dragTipAdmin") : t("dragTip")) + '" aria-label="' + esc(IS_ADMIN ? t("dragTipAdmin") : t("dragTip")) + '"><i data-lucide="grip-vertical"></i></button>' +
       '</div></div>';
   }
 
@@ -588,9 +603,76 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     return '<div class="grid">' + list.map(function(l){ return card(l, t("favs")); }).join("") + '</div>';
   }
 
+  /* ------------------- drag-to-reorder (v4.1) ------------------- */
+  /* Two independent layers: an admin's drag writes a global default order to the
+     sheet (saveLinkOrder_) that every user gets; anyone's drag also saves a personal
+     order in their own browser (localStorage) that re-sorts the section for them on
+     every future visit, on top of whatever the current default happens to be. */
+  function applyPersonalOrder(secId, links){
+    var raw = store.get("itoc_order_" + secId);
+    if (!raw) return links;
+    var order;
+    try { order = JSON.parse(raw); } catch (e) { return links; }
+    if (!Array.isArray(order) || !order.length) return links;
+    var byUrl = {}; links.forEach(function(l){ byUrl[l.url] = l; });
+    var seen = {}, out = [];
+    order.forEach(function(u){ if (byUrl[u] && !seen[u]) { out.push(byUrl[u]); seen[u] = true; } });
+    links.forEach(function(l){ if (!seen[l.url]) out.push(l); }); // new/unordered links keep appearing, at the end
+    return out;
+  }
+
+  var dragCw = null, dragGrid = null, dragSecId = null, dragMoved = false;
+  function cwUnderPoint(x, y, grid){
+    var el = document.elementFromPoint(x, y);
+    var cw = el && el.closest ? el.closest(".cw") : null;
+    return (cw && cw.parentNode === grid) ? cw : null;
+  }
+  function persistOrder(secId, grid){
+    var urls = [].map.call(grid.querySelectorAll(".cw"), function(cw){ return cw.getAttribute("data-url"); });
+    store.set("itoc_order_" + secId, JSON.stringify(urls));
+    if (IS_ADMIN){
+      var r = run();
+      if (!r) { toast(t("orderSavedLocal")); return; }
+      r.withSuccessHandler(function(){ toast(t("orderSaved")); })
+       .withFailureHandler(function(err){ toast((err && err.message) || t("orderFailed")); })
+       .saveLinkOrder_(secId, urls);
+    } else {
+      toast(t("orderSavedLocal"));
+    }
+  }
   /* ----------------------------- render ----------------------------- */
   var nav = document.getElementById("nav"), sideNav = document.getElementById("sideNav"), wrap = document.getElementById("sections");
   var io = null, lockUntil = 0;
+
+  wrap.addEventListener("pointerdown", function(e){
+    if (VIEW !== "flat") return;
+    var handle = e.target.closest && e.target.closest(".act.drag");
+    if (!handle) return;
+    var cw = handle.closest(".cw"), sectionEl = handle.closest(".section[data-id]");
+    if (!cw || !sectionEl) return;
+    var secId = sectionEl.getAttribute("data-id");
+    if (secId === "my-favs" || secId === "top-used") return;
+    e.preventDefault();
+    dragCw = cw; dragGrid = cw.parentNode; dragSecId = secId; dragMoved = false;
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    cw.classList.add("dragging");
+  });
+  document.addEventListener("pointermove", function(e){
+    if (!dragCw) return;
+    dragMoved = true;
+    var target = cwUnderPoint(e.clientX, e.clientY, dragGrid);
+    if (target && target !== dragCw){
+      var r = target.getBoundingClientRect();
+      var before = (e.clientX - r.left) < r.width / 2;
+      dragGrid.insertBefore(dragCw, before ? target : target.nextSibling);
+    }
+  });
+  document.addEventListener("pointerup", function(){
+    if (!dragCw) return;
+    dragCw.classList.remove("dragging");
+    if (dragMoved) persistOrder(dragSecId, dragGrid);
+    dragCw = null; dragGrid = null; dragSecId = null; dragMoved = false;
+  });
 
   function render(){
     var total = 0, internal = 0, navHtml = "", sideHtml = "", html = "", viewSections = SECTIONS;
@@ -617,9 +699,11 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       html += '</div></section>';
     }
 
+    document.body.classList.toggle("grouped-view", VIEW === "grouped");
     viewSections = (VIEW === "grouped") ? expandGrouped(SECTIONS) : SECTIONS;
     viewSections.forEach(function(sec, si){
       var links = sec.links || [], sc = sec._color || secColor(sec.id, si), title = secTitle(sec);
+      if (VIEW === "flat") links = applyPersonalOrder(sec.id, links);
       total += links.length;
       navHtml += '<a href="#' + esc(sec.id) + '">' + esc(title) + '</a>';
       sideHtml += '<a href="#' + esc(sec.id) + '" style="--sc:' + sc + '"><i data-lucide="' + esc(sec.icon || "folder") + '"></i>' + esc(title) + '<span class="n">' + links.length + '</span></a>';
@@ -753,10 +837,12 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
   document.addEventListener("click", function(e){
     var act = e.target.closest && e.target.closest(".act");
     if (act){
+      var kind = act.getAttribute("data-act");
+      if (kind === "drag") return; // handled on pointerdown/up, not click
       e.preventDefault(); e.stopPropagation();
       var w = act.closest(".cw"), a = w.querySelector("a.card");
       var url = w.getAttribute("data-url"), name = a.getAttribute("data-name");
-      if (act.getAttribute("data-act") === "fav") toggleFav(url, name); else openReport(url, name);
+      if (kind === "fav") toggleFav(url, name); else openReport(url, name);
       return;
     }
     var c = e.target.closest && e.target.closest("a.card");

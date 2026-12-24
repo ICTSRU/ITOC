@@ -10,7 +10,7 @@
  * =====================================================================
  */
 
-const APP_VERSION    = '4.0';
+const APP_VERSION    = '4.1';
 const ALLOWED_DOMAIN = 'sr.edu.sa';
 const HOME_LANDING   = 'https://ictsru.github.io/ITOC/'; // branded sign-in page; #sso-off = sign out
 // SECURITY (2026-12, Finding #1): the Access Monitor's exec URL is no longer a literal
@@ -25,7 +25,7 @@ const SHEET_SECTIONS = 'Sections';
 const SHEET_LINKS    = 'Links';
 const CACHE_KEY      = 'itoc_data_v34';
 const CACHE_SECONDS  = 600;   // page data cached 10 minutes; any sheet edit clears it
-const FAVICON_URL    = 'https://ictsru.github.io/ITOC/assets/itoc-logo.png'; // set '' to disable
+const FAVICON_URL    = 'https://ictsru.github.io/ITOC/assets/icons/icon-192.png'; // set '' to disable
 const APP_NAME       = 'فهرس الأنظمة والخدمات';
 const APP_NAME_EN    = 'ITOC Index';
 
@@ -62,7 +62,7 @@ const LOG_RETENTION_DAYS = 180;  // used by the menu item that deletes old entri
 const LOG_HEADERS        = ['timestamp', 'date', 'time', 'day', 'email', 'result', 'version'];
 
 const SECTION_HEADERS = ['id', 'title', 'subtitle', 'icon', 'hidden', 'title_en', 'subtitle_en'];
-const LINK_HEADERS    = ['section_id', 'name', 'name_en', 'url', 'icon', 'note', 'new', 'hidden', 'featured', 'added_on', 'note_en'];
+const LINK_HEADERS    = ['section_id', 'name', 'name_en', 'url', 'icon', 'note', 'new', 'hidden', 'featured', 'added_on', 'note_en', 'order'];
 
 /* Most used (الأكثر استخدامًا) */
 const SHEET_CLICKS   = 'ClickLog';
@@ -328,6 +328,57 @@ function removeUser(email) {
   return { ok: false };
 }
 
+/* ------------------- Drag-to-reorder (v4.1) — admins only ------------------ */
+/* Called from the Index page (google.script.run) after an admin drags a card to a
+ * new position within its own section. Writes a 1..N "order" number per link in that
+ * section's rows (Links!order — added on first use if the column doesn't exist yet),
+ * then clears the page cache so the new order is visible to every user right away.
+ * Regular users can still drag a card locally — that reorder is personal (saved in
+ * their own browser) and never reaches this function or the sheet. */
+function saveLinkOrder_(sectionId, orderedUrls) {
+  const email = requireAdmin_();
+  sectionId = String(sectionId || '').trim();
+  if (!sectionId || !Array.isArray(orderedUrls) || !orderedUrls.length) {
+    throw new Error('بيانات ترتيب غير صالحة.');
+  }
+  if (rateLimited_('order_' + email, 30, 60)) {
+    throw new Error('محاولات كثيرة لإعادة الترتيب — حاول بعد دقيقة.');
+  }
+
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LINKS);
+  if (!sh) throw new Error('ورقة الروابط غير موجودة.');
+
+  const values = sh.getDataRange().getValues();
+  if (values.length < 2) return { ok: true, updated: 0 };
+  const headers = values[0].map(h => String(h).trim().toLowerCase());
+  const colSection = headers.indexOf('section_id');
+  const colUrl     = headers.indexOf('url');
+  let   colOrder   = headers.indexOf('order');
+  if (colOrder === -1) {
+    colOrder = headers.length;
+    sh.getRange(1, colOrder + 1).setValue('order').setFontWeight('bold').setFontColor('#ffffff').setBackground('#501e8c')
+      .setNote('ترتيب العرض داخل القسم — يُكتب تلقائيًا عند السحب والإفلات؛ اتركه فارغًا للترتيب الافتراضي');
+    sh.setColumnWidth(colOrder + 1, 70);
+  }
+  if (colSection === -1 || colUrl === -1) throw new Error('أعمدة section_id أو url غير موجودة.');
+
+  const rank = {};
+  orderedUrls.forEach((u, i) => { rank[String(u).trim()] = i + 1; });
+
+  let updated = 0;
+  const rowsToWrite = [];
+  for (let r = 1; r < values.length; r++) {
+    if (String(values[r][colSection]).trim() !== sectionId) continue;
+    const u = String(values[r][colUrl]).trim();
+    if (!rank.hasOwnProperty(u)) continue;
+    rowsToWrite.push([r + 1, rank[u]]);
+  }
+  rowsToWrite.forEach(([row, val]) => { sh.getRange(row, colOrder + 1).setValue(val); updated++; });
+
+  CacheService.getScriptCache().remove(CACHE_KEY);
+  return { ok: true, updated: updated };
+}
+
 /* ---------------- Access request (طلب صلاحية الدخول) — v3.9 ------------ */
 /* Called from the Denied page when a university account not on the list asks
    for access. Emails the owner(s) and logs the request. */
@@ -556,19 +607,29 @@ function getData_() {
         title_en: String(s.title_en || en[0] || ''),
         subtitle_en: String(s.subtitle_en || en[1] || ''),
         icon: String(s.icon || 'folder'),
+        // v4.1 — drag-to-reorder: links carry an optional numeric "order" (Links!order,
+        // written by saveLinkOrder_). Missing/non-numeric order sorts last, and the sort
+        // is stable, so a section with no manual ordering keeps its original sheet order.
         links: links
           .filter(l => String(l.section_id).trim() === id && (l.name || l.name_en) && l.url && !isOn_(l.hidden))
-          .map(l => ({
-            name:  String(l.name || l.name_en).trim(),
-            name_en: String(l.name_en || '').trim(),
-            url:   String(l.url).trim(),
-            icon:  String(l.icon || 'link').trim(),
-            note:  String(l.note || '').trim(),
-            note_en: String(l.note_en || '').trim(),
-            group: String(l.group || '').trim(),
-            isNew: isNewLink_(l),
-            featured: isOn_(l.featured)
-          }))
+          .map((l, idx) => {
+            const ord = Number(l.order);
+            return {
+              name:  String(l.name || l.name_en).trim(),
+              name_en: String(l.name_en || '').trim(),
+              url:   String(l.url).trim(),
+              icon:  String(l.icon || 'link').trim(),
+              note:  String(l.note || '').trim(),
+              note_en: String(l.note_en || '').trim(),
+              group: String(l.group || '').trim(),
+              isNew: isNewLink_(l),
+              featured: isOn_(l.featured),
+              _ord: (l.order !== '' && l.order != null && isFinite(ord)) ? ord : Infinity,
+              _idx: idx
+            };
+          })
+          .sort((a, b) => (a._ord - b._ord) || (a._idx - b._idx))
+          .map(l => { delete l._ord; delete l._idx; return l; })
       };
     });
 
@@ -684,7 +745,7 @@ function setupSheets() {
   const sec = buildSheet_(ss, SHEET_SECTIONS, SECTION_HEADERS,
     SEED_SECTIONS.map(r => r.concat((SECTION_EN_DEFAULTS[r[0]] || ['', '']).slice(0, 2))), [140, 220, 420, 140, 70, 200, 320]);
   const lnk = buildSheet_(ss, SHEET_LINKS, LINK_HEADERS,
-    SEED_LINKS.map(r => [r[0]].concat(seedNames_(r[1]), r.slice(2), [false, '', ''])), [120, 200, 200, 420, 140, 260, 60, 70, 80, 110, 240]);
+    SEED_LINKS.map(r => [r[0]].concat(seedNames_(r[1]), r.slice(2), [false, '', '', ''])), [120, 200, 200, 420, 140, 260, 60, 70, 80, 110, 240, 70]);
   lnk.getRange(2, 10, SEED_LINKS.length + 200, 1).setNumberFormat('yyyy-mm-dd');
   lnk.getRange('B1').setNote('الاسم بالعربية — يظهر في السطر الأول من الزر');
   lnk.getRange('C1').setNote('الاسم بالإنجليزية — يظهر في السطر الثاني من الزر');
