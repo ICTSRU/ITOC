@@ -1,5 +1,15 @@
 # Changelog — ITOC Index
 
+## [4.1] — 2026-12-24 — Drag-to-reorder cards
+### Added
+- Drag handle (grip icon) on every card, in the flat (non-grouped) view only, scoped to reordering within the same section/category — dragging across sections is not supported.
+- Two layers of ordering:
+  - **Admin drag** → saved to `Links!order` (a new column, created automatically on first use) via the new `saveLinkOrder_()` endpoint — becomes the default order every user sees.
+  - **Any user's drag** (admin included) → saved locally in that browser (`localStorage`), personalizing their own view on top of the current default, on that device only.
+- `getData_()` now sorts each section's links by `order` (missing/blank sorts last, original sheet order otherwise unchanged — nothing moves until someone drags a card).
+### Fixed
+- `FAVICON_URL` now points at the new `assets/icons/icon-192.png` (was still pointing at the old flat `itoc-logo.png`, left over from the v4.0 favicon change).
+
 ## [4.0] — 2026-12-17 — ITOC favicon / app icon
 ### Added
 - Dedicated ITOC icon set (`assets/icons/`): `favicon.ico` + 16/32/48px favicons (no wordmark, for legibility at tiny sizes), 128/192/512px app icons and an iOS `apple-touch-icon` (with the "ITOC" wordmark), plus editable SVG sources and a `site.webmanifest`. Design: navy→teal gradient squircle (ITOC brand colors) with a 2×2 index grid and a highlighted network-node accent.
