@@ -1,5 +1,11 @@
 # Changelog — ITOC Index
 
+## [4.2] — 2026-12-24 — Drag-to-reorder in grouped view too
+### Changed
+- The drag handle (added in 4.1) now also works in the grouped view, scoped to the card-group being dragged within (e.g. one category's "ops" sub-group) — still never across groups or sections.
+- An admin's drag in grouped view still saves to the real section's `Links!order` (the sheet only knows real `section_id`s); cards outside the dragged sub-group keep their existing order.
+- Personal (localStorage) order is now kept per exact view context — a section's own order in flat view, and each sub-group's order separately in grouped view — so the two views can be personalized independently.
+
 ## [4.1] — 2026-12-24 — Drag-to-reorder cards
 ### Added
 - Drag handle (grip icon) on every card, in the flat (non-grouped) view only, scoped to reordering within the same section/category — dragging across sections is not supported.

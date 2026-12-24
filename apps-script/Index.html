@@ -199,7 +199,6 @@ body{background:#eceaf2}
 /* drag-to-reorder (v4.1) — handle lives in .acts beside fav/report, flat view only */
 .act.drag{cursor:grab;touch-action:none}
 .act.drag:active{cursor:grabbing}
-body.grouped-view .act.drag,body.grouped-view .cw .act.drag{display:none}
 #my-favs .act.drag,#top-used .act.drag{display:none}
 .cw.dragging{opacity:.45}
 .cw.dragging .card{outline:2px dashed var(--purple);outline-offset:2px;border-radius:var(--radius)}
@@ -628,14 +627,21 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     return (cw && cw.parentNode === grid) ? cw : null;
   }
   function persistOrder(secId, grid){
+    // secId is the exact container being dragged: a real section id in flat view, or
+    // "<section>__<group>" for one card-group inside a section in grouped view. Either
+    // way it's the right key for this viewer's own (localStorage) personalization.
     var urls = [].map.call(grid.querySelectorAll(".cw"), function(cw){ return cw.getAttribute("data-url"); });
     store.set("itoc_order_" + secId, JSON.stringify(urls));
     if (IS_ADMIN){
+      // The sheet only knows the real section_id, so a grouped-view drag (reordering
+      // one card-group) still saves against the section as a whole — the cards outside
+      // that group keep whatever order they already had.
+      var realSecId = secId.indexOf("__") > -1 ? secId.slice(0, secId.indexOf("__")) : secId;
       var r = run();
       if (!r) { toast(t("orderSavedLocal")); return; }
       r.withSuccessHandler(function(){ toast(t("orderSaved")); })
        .withFailureHandler(function(err){ toast((err && err.message) || t("orderFailed")); })
-       .saveLinkOrder_(secId, urls);
+       .saveLinkOrder_(realSecId, urls);
     } else {
       toast(t("orderSavedLocal"));
     }
@@ -645,7 +651,6 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
   var io = null, lockUntil = 0;
 
   wrap.addEventListener("pointerdown", function(e){
-    if (VIEW !== "flat") return;
     var handle = e.target.closest && e.target.closest(".act.drag");
     if (!handle) return;
     var cw = handle.closest(".cw"), sectionEl = handle.closest(".section[data-id]");
@@ -703,7 +708,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     viewSections = (VIEW === "grouped") ? expandGrouped(SECTIONS) : SECTIONS;
     viewSections.forEach(function(sec, si){
       var links = sec.links || [], sc = sec._color || secColor(sec.id, si), title = secTitle(sec);
-      if (VIEW === "flat") links = applyPersonalOrder(sec.id, links);
+      links = applyPersonalOrder(sec.id, links); // sec.id is the real section id in flat view, "<section>__<group>" in grouped view — either way, each gets its own personal order
       total += links.length;
       navHtml += '<a href="#' + esc(sec.id) + '">' + esc(title) + '</a>';
       sideHtml += '<a href="#' + esc(sec.id) + '" style="--sc:' + sc + '"><i data-lucide="' + esc(sec.icon || "folder") + '"></i>' + esc(title) + '<span class="n">' + links.length + '</span></a>';
