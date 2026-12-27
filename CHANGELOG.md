@@ -1,5 +1,10 @@
 # Changelog — ITOC Index
 
+## [4.4] — 2026-12-27 — Uniform card size everywhere
+### Changed
+- Every card is now a fixed 64px tall (the size the design already used as its normal/largest card), applied globally — not just stretched to match the tallest card in its own row, but identical across every row, section and view (flat, grouped, favourites, most-used).
+- Titles that would have wrapped to a second line or overflowed now truncate with an ellipsis (both the Arabic name and the English name) instead of growing the card.
+
 ## [4.3] — 2026-12-27 — Glowing frame for favorited cards
 ### Added
 - Favoriting a card (the ⭐ button already in every card) now also gives that card a glowing blue frame, in every place it's rendered (its section, the grouped view, and the "My favourites" row). The glow is a persistent state, not a transient animation — it stays until the card is unfavorited.
