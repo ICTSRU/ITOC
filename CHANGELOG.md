@@ -1,5 +1,10 @@
 # Changelog — ITOC Index
 
+## [4.5] — 2026-12-27 — Taller uniform cards so titles aren't cut off
+### Changed
+- The uniform card height from 4.4 goes from 64px to 80px, and the Arabic title no longer truncates with an ellipsis on one line — it wraps up to two full lines (still the same fixed height everywhere). Only a title too long even for two lines still ellipses as a last resort.
+- The smaller English subtitle still truncates to one line with an ellipsis, as before.
+
 ## [4.4] — 2026-12-27 — Uniform card size everywhere
 ### Changed
 - Every card is now a fixed 64px tall (the size the design already used as its normal/largest card), applied globally — not just stretched to match the tallest card in its own row, but identical across every row, section and view (flat, grouped, favourites, most-used).
