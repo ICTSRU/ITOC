@@ -73,6 +73,9 @@ main{padding:10px 0 40px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .card{display:flex;align-items:center;gap:12px;min-height:64px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;text-decoration:none;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s}
 .card:hover,.card:focus-visible{border-color:var(--purple);box-shadow:0 4px 14px rgba(80,30,140,.12);transform:translateY(-1px);outline:none}
+/* v4.3 — favoriting a card (the star button) gives it a glowing blue frame that stays until unfavorited */
+.cw.favorited .card{border-color:var(--blue);box-shadow:0 0 0 2px rgba(10,110,170,.22),0 0 16px 3px rgba(10,110,170,.35)}
+.cw.favorited .card:hover,.cw.favorited .card:focus-visible{box-shadow:0 0 0 2px rgba(10,110,170,.28),0 0 20px 4px rgba(10,110,170,.45)}
 .card .ic{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:var(--radius);background:var(--purple-light);color:var(--purple)}
 .card .ic svg{width:19px;height:19px}
 .section[data-id="ictd"] .card .ic{background:var(--blue-light);color:var(--blue)}
@@ -575,7 +578,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     var ar = l.name || "", en = l.name_en && l.name_en !== l.name ? l.name_en : "";
     var search = (ar + " " + en + " " + (l.note || "") + " " + (l.note_en || "") + " " + l.url + " " + sTitle).toLowerCase();
     var tip = intr ? t("intTip") : (note || "");
-    return '<div class="cw" data-s="' + esc(search) + '" data-url="' + esc(l.url) + '">' +
+    return '<div class="cw' + (fav ? ' favorited' : '') + '" data-s="' + esc(search) + '" data-url="' + esc(l.url) + '">' +
       '<a class="card" href="' + esc(ssoUrl(l.url)) + '" target="_blank" rel="noopener noreferrer" data-name="' + esc(ar || en) + '" data-url="' + esc(l.url) + '"' +
       (tip ? ' title="' + esc(tip) + '"' : '') + '>' + (extra || '') +
       (intr ? '<span class="badge int">' + t("intBadge") + '</span>' : (l.isNew ? '<span class="badge new">' + t("newBadge") + '</span>' : '')) +
@@ -809,6 +812,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       var on = FAVS.indexOf(w.getAttribute("data-url")) > -1, b = w.querySelector(".act.fav");
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
       b.title = on ? t("favDel") : t("favAdd"); b.setAttribute("aria-label", b.title);
+      w.classList.toggle("favorited", on); // v4.3 — glowing blue frame while favorited, until toggled off
     });
     if (window.lucide) lucide.createIcons();
   }
