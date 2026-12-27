@@ -1,5 +1,10 @@
 # Changelog — ITOC Index
 
+## [4.3] — 2026-12-27 — Glowing frame for favorited cards
+### Added
+- Favoriting a card (the ⭐ button already in every card) now also gives that card a glowing blue frame, in every place it's rendered (its section, the grouped view, and the "My favourites" row). The glow is a persistent state, not a transient animation — it stays until the card is unfavorited.
+- Pure front-end change (CSS + the existing `syncFavs()` sync function) — no new backend endpoint, since favoriting was already tracked and persisted per user.
+
 ## [4.2] — 2026-12-24 — Drag-to-reorder in grouped view too
 ### Changed
 - The drag handle (added in 4.1) now also works in the grouped view, scoped to the card-group being dragged within (e.g. one category's "ops" sub-group) — still never across groups or sections.
