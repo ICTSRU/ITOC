@@ -1,5 +1,10 @@
 # Changelog — ITOC Index
 
+## [4.8] — 2026-12-28 — Simplified header
+### Removed
+- The descriptive paragraph under the page title ("نقطة وصول موحدة لجميع الأنظمة الجامعية...").
+- The stats chip row under it (links / sections / internal-network / up-down counts).
+
 ## [4.7] — 2026-12-28 — Collapse toggle on every section, collapsed by default
 ### Added
 - The collapse/expand chevron (introduced in v4.6 for "الأكثر استخدامًا") now appears on every section, including "مفضلتي" (My favourites) and all category sections — except "أدوات وتطبيقات ITOC", which always stays open with no toggle.
