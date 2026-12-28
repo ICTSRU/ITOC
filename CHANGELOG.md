@@ -1,5 +1,10 @@
 # Changelog — ITOC Index
 
+## [4.6] — 2026-12-28 — Collapsible "Most used" section
+### Added
+- A small chevron toggle next to the "الأكثر استخدامًا" (Most used) section's card count — click to collapse/expand it.
+- Purely personal and temporary: state is remembered per browser (`localStorage`), not written to the sheet, so it doesn't affect other users and can always be re-opened from the same device.
+
 ## [4.5] — 2026-12-27 — Taller uniform cards so titles aren't cut off
 ### Changed
 - The uniform card height from 4.4 goes from 64px to 80px, and the Arabic title no longer truncates with an ellipsis on one line — it wraps up to two full lines (still the same fixed height everywhere). Only a title too long even for two lines still ellipses as a last resort.
