@@ -1,5 +1,12 @@
 # Changelog — ITOC Index
 
+## [4.7] — 2026-12-28 — Collapse toggle on every section, collapsed by default
+### Added
+- The collapse/expand chevron (introduced in v4.6 for "الأكثر استخدامًا") now appears on every section, including "مفضلتي" (My favourites) and all category sections — except "أدوات وتطبيقات ITOC", which always stays open with no toggle.
+### Changed
+- Default state for a section with no saved preference yet is now **collapsed**; a section a user has explicitly opened or closed keeps that choice, remembered per browser.
+- Searching always opens a section that has matching results, even if it was collapsed; clearing the search restores that section's own saved state.
+
 ## [4.6] — 2026-12-28 — Collapsible "Most used" section
 ### Added
 - A small chevron toggle next to the "الأكثر استخدامًا" (Most used) section's card count — click to collapse/expand it.
