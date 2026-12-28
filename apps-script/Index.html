@@ -707,7 +707,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     // مفضلتي
     navHtml += '<a href="#my-favs">☆ ' + esc(t("favs")) + '</a>';
     sideHtml += '<a href="#my-favs" class="fav-link"><i data-lucide="star"></i>' + esc(t("favs")) + '<span class="n" id="favN">' + favN + '</span></a>';
-    html += '<section class="section favs" id="my-favs" data-id="my-favs">' + sectionHead("star", t("favs"), t("favsSub"), favN) +
+    html += '<section class="section favs" id="my-favs" data-id="my-favs">' + sectionHead("star", t("favs"), t("favsSub"), favN, "my-favs") +
       '<div id="favBody">' + favGrid() + '</div></section>';
 
     // الأكثر استخدامًا
@@ -733,8 +733,12 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       total += links.length;
       navHtml += '<a href="#' + esc(sec.id) + '">' + esc(title) + '</a>';
       sideHtml += '<a href="#' + esc(sec.id) + '" style="--sc:' + sc + '"><i data-lucide="' + esc(sec.icon || "folder") + '"></i>' + esc(title) + '<span class="n">' + links.length + '</span></a>';
+      // v4.7 — every section gets the collapse toggle except "أدوات وتطبيقات ITOC" (ictd),
+      // which stays always-open; realId strips the "<section>__<group>" suffix used in grouped view.
+      var realId = sec.id.indexOf("__") > -1 ? sec.id.slice(0, sec.id.indexOf("__")) : sec.id;
+      var collapseId = realId === "ictd" ? null : sec.id;
       html += '<section class="section" id="' + esc(sec.id) + '" data-id="' + esc(sec.id) + '" style="--sc:' + sc + '">' +
-        sectionHead(sec.icon || "folder", title, secSub(sec), links.length) + '<div class="grid">';
+        sectionHead(sec.icon || "folder", title, secSub(sec), links.length, collapseId) + '<div class="grid">';
       links.forEach(function(l){ if (isInternal(l.url)) internal++; html += card(l, sec.title + " " + (sec.title_en || "")); });
       html += '</div></section>';
     });
@@ -753,11 +757,14 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       (up + bad ? '<span class="chip" title="' + esc(t("checked")) + '"><span class="legend"><i style="background:#2e7d32"></i><b>' + up + '</b> ' + t("up") + '</span>' +
                   (bad ? '&nbsp;·&nbsp;<span class="legend"><i style="background:#c62828"></i><b>' + bad + '</b> ' + t("down") + '</span>' : '') + '</span>' : '');
 
-    // v4.6 — restore any section's remembered collapsed state (per browser)
+    // v4.6/4.7 — restore any section's remembered collapsed state (per browser).
+    // Default (nothing saved yet) is collapsed; once the user picks a state for a
+    // section, that choice (collapsed OR expanded) is what's remembered from then on.
     [].forEach.call(wrap.querySelectorAll("[data-collapse]"), function(btn){
       var id = btn.getAttribute("data-collapse"), sec = btn.closest(".section");
       if (!sec) return;
-      var collapsed = store.get("itoc_collapsed_" + id) === "1";
+      var saved = store.get("itoc_collapsed_" + id);
+      var collapsed = saved === null ? true : saved === "1";
       sec.classList.toggle("collapsed", collapsed);
       btn.setAttribute("aria-expanded", String(!collapsed));
     });
@@ -932,6 +939,13 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       var n = 0;
       [].forEach.call(s.querySelectorAll(".cw"), function(c){ var ok = !v || c.getAttribute("data-s").indexOf(v) > -1; c.classList.toggle("hidden", !ok); if (ok) n++; });
       shown += n;
+      // v4.7 — a search in progress always opens a section that has matches (so results
+      // are visible even if it was collapsed); clearing the search restores its own saved state.
+      if (v){ if (n > 0) s.classList.remove("collapsed"); }
+      else {
+        var cbtn = s.querySelector("[data-collapse]");
+        if (cbtn){ var saved = store.get("itoc_collapsed_" + cbtn.getAttribute("data-collapse")); s.classList.toggle("collapsed", saved === null ? true : saved === "1"); }
+      }
       s.classList.toggle("hidden", n === 0);
       s.querySelector("[data-n]").textContent = n;
       var sl = sideNav.querySelector('a[href="#' + s.id + '"]');
