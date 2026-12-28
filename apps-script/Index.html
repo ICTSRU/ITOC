@@ -394,8 +394,6 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
   <div class="container">
     <div>
       <h1 data-i18n="title">فهرس الأنظمة والخدمات</h1>
-      <p data-i18n="intro">نقطة وصول موحدة لجميع الأنظمة الجامعية والخدمات والنماذج والأدوات التي تديرها وتطورها الإدارة التنفيذية للاتصالات وتقنية المعلومات.</p>
-      <div class="stats" id="stats"></div>
     </div>
     <div class="itoc"><img data-logo="itoc" alt="ITOC — IT Operations Center"></div>
   </div>
@@ -701,7 +699,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
   });
 
   function render(){
-    var total = 0, internal = 0, navHtml = "", sideHtml = "", html = "", viewSections = SECTIONS;
+    var navHtml = "", sideHtml = "", html = "", viewSections = SECTIONS;
     var favN = FAVS.filter(function(u){ return BY_URL[u]; }).length;
 
     // مفضلتي
@@ -730,7 +728,6 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     viewSections.forEach(function(sec, si){
       var links = sec.links || [], sc = sec._color || secColor(sec.id, si), title = secTitle(sec);
       links = applyPersonalOrder(sec.id, links); // sec.id is the real section id in flat view, "<section>__<group>" in grouped view — either way, each gets its own personal order
-      total += links.length;
       navHtml += '<a href="#' + esc(sec.id) + '">' + esc(title) + '</a>';
       sideHtml += '<a href="#' + esc(sec.id) + '" style="--sc:' + sc + '"><i data-lucide="' + esc(sec.icon || "folder") + '"></i>' + esc(title) + '<span class="n">' + links.length + '</span></a>';
       // v4.7 — every section gets the collapse toggle except "أدوات وتطبيقات ITOC" (ictd),
@@ -739,23 +736,13 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       var collapseId = realId === "ictd" ? null : sec.id;
       html += '<section class="section" id="' + esc(sec.id) + '" data-id="' + esc(sec.id) + '" style="--sc:' + sc + '">' +
         sectionHead(sec.icon || "folder", title, secSub(sec), links.length, collapseId) + '<div class="grid">';
-      links.forEach(function(l){ if (isInternal(l.url)) internal++; html += card(l, sec.title + " " + (sec.title_en || "")); });
+      links.forEach(function(l){ html += card(l, sec.title + " " + (sec.title_en || "")); });
       html += '</div></section>';
     });
 
     nav.innerHTML = navHtml;
     sideNav.innerHTML = sideHtml;
     wrap.innerHTML = html;
-
-    // status counts
-    var up = 0, bad = 0;
-    Object.keys(BY_URL).forEach(function(u){ var s = STATUS[u]; if (!s || isInternal(u)) return; if (s.s === "up") up++; else bad++; });
-    document.getElementById("stats").innerHTML =
-      '<span class="chip"><i data-lucide="link"></i><b>' + total + '</b> ' + t("links") + '</span>' +
-      '<span class="chip"><i data-lucide="layers"></i><b>' + viewSections.length + '</b> ' + t("secs") + '</span>' +
-      '<span class="chip"><i data-lucide="shield"></i><b>' + internal + '</b> ' + t("internal") + '</span>' +
-      (up + bad ? '<span class="chip" title="' + esc(t("checked")) + '"><span class="legend"><i style="background:#2e7d32"></i><b>' + up + '</b> ' + t("up") + '</span>' +
-                  (bad ? '&nbsp;·&nbsp;<span class="legend"><i style="background:#c62828"></i><b>' + bad + '</b> ' + t("down") + '</span>' : '') + '</span>' : '');
 
     // v4.6/4.7 — restore any section's remembered collapsed state (per browser).
     // Default (nothing saved yet) is collapsed; once the user picks a state for a
