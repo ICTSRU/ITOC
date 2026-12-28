@@ -70,6 +70,14 @@ main{padding:10px 0 40px}
 .section-head h2{margin:0;font-size:1.15rem;color:var(--purple-dark);line-height:1.3}
 .section-head p{margin:0;font-size:.85rem;color:var(--muted)}
 .section-head .count{margin-inline-start:auto;font-size:.8rem;color:var(--muted);background:var(--purple-light);padding:2px 10px;border-radius:999px;white-space:nowrap}
+/* v4.6 — collapsible section (currently: "الأكثر استخدامًا") */
+.collapse-btn{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:50%;background:var(--purple-light);color:var(--purple-dark);cursor:pointer;flex:0 0 auto}
+.collapse-btn:hover{background:color-mix(in srgb,var(--purple-light) 70%,var(--purple))}
+.collapse-btn i{width:17px;height:17px;transition:transform .2s}
+.section.collapsed .collapse-btn i{transform:rotate(-90deg)}
+.section.collapsed .grid,.section.collapsed .hint{display:none}
+#sections > .section:not(.top):not(.favs) .collapse-btn{background:rgba(255,255,255,.2);color:#fff}
+#sections > .section:not(.top):not(.favs) .collapse-btn:hover{background:rgba(255,255,255,.32)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 /* v4.5 — every card is the same fixed height, everywhere on the page (not just within
    one row/section). 80px — bigger than the old 64px — so a full two-line Arabic title
@@ -463,7 +471,8 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
           users:"إدارة المستخدمين", signout:"تسجيل الخروج", signoutTip:"تسجيل الخروج", usersTip:"إدارة المستخدمين",
           monitor:"مراقب دخول المنصات", monitorTip:"مراقب دخول المنصات",
           dragTip:"اسحب لإعادة ترتيب البطاقات داخل هذا القسم", dragTipAdmin:"اسحب لإعادة الترتيب — سيُحفظ للجميع",
-          orderSaved:"تم حفظ الترتيب للجميع", orderFailed:"تعذّر حفظ الترتيب — حاول مرة أخرى", orderSavedLocal:"تم حفظ ترتيبك الخاص على هذا الجهاز" },
+          orderSaved:"تم حفظ الترتيب للجميع", orderFailed:"تعذّر حفظ الترتيب — حاول مرة أخرى", orderSavedLocal:"تم حفظ ترتيبك الخاص على هذا الجهاز",
+          collapseTip:"طي/عرض هذا القسم" },
     en: { sections:"Sections", stats:"Statistics (admins)", brand:"IT Operations Center", title:"Systems & Services Index",
           intro:"One access point for the university systems, services, forms and tools run and built by the Executive Directorate of Communications & IT.",
           empty:"No links match your search.", version:"Version",
@@ -482,7 +491,8 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
           users:"User Management", signout:"Sign out", signoutTip:"Sign out", usersTip:"User Management",
           monitor:"Platform Access Monitor", monitorTip:"Platform Access Monitor",
           dragTip:"Drag to reorder cards within this section", dragTipAdmin:"Drag to reorder — saved for everyone",
-          orderSaved:"Order saved for everyone", orderFailed:"Could not save the order — please try again", orderSavedLocal:"Your own order was saved on this device" }
+          orderSaved:"Order saved for everyone", orderFailed:"Could not save the order — please try again", orderSavedLocal:"Your own order was saved on this device",
+          collapseTip:"Collapse/expand this section" }
   };
   var LANG = store.get("itoc_lang") === "en" ? "en" : "ar";
   var t = function(k){ return (T[LANG] && T[LANG][k]) || T.ar[k] || k; };
@@ -596,10 +606,15 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       '</div></div>';
   }
 
-  function sectionHead(icon, title, sub, n){
+  function sectionHead(icon, title, sub, n, collapseId){
+    // v4.6 — an optional collapse toggle (chevron) next to the count, for sections the
+    // user can hide/show for themselves; state is remembered per browser (localStorage).
+    var collapseBtn = collapseId
+      ? '<button type="button" class="collapse-btn" data-collapse="' + esc(collapseId) + '" aria-expanded="true" title="' + esc(t("collapseTip")) + '" aria-label="' + esc(t("collapseTip")) + '"><i data-lucide="chevron-down"></i></button>'
+      : '';
     return '<div class="section-head"><div class="section-icon"><i data-lucide="' + esc(icon) + '"></i></div>' +
       '<div><h2>' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' +
-      '<span class="count"><span data-n>' + n + '</span> ' + t("links") + '</span></div>';
+      '<span class="count"><span data-n>' + n + '</span> ' + t("links") + '</span>' + collapseBtn + '</div>';
   }
 
   function favGrid(){
@@ -699,7 +714,7 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
     if (TOP.length){
       navHtml += '<a href="#top-used">★ ' + esc(t("top")) + '</a>';
       sideHtml += '<a href="#top-used" class="top-link"><i data-lucide="flame"></i>' + esc(t("top")) + '<span class="n">' + TOP.length + '</span></a>';
-      html += '<section class="section top" id="top-used" data-id="top-used">' + sectionHead("flame", t("top"), t("topSub"), TOP.length) + '<div class="grid">';
+      html += '<section class="section top" id="top-used" data-id="top-used">' + sectionHead("flame", t("top"), t("topSub"), TOP.length, "top-used") + '<div class="grid">';
       var rankNo = 0;
       TOP.forEach(function(l){
         var tag = l.featured ? '<span class="rank pin" title="' + esc(t("pinned")) + '"><i data-lucide="pin"></i></span>'
@@ -737,6 +752,15 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
       '<span class="chip"><i data-lucide="shield"></i><b>' + internal + '</b> ' + t("internal") + '</span>' +
       (up + bad ? '<span class="chip" title="' + esc(t("checked")) + '"><span class="legend"><i style="background:#2e7d32"></i><b>' + up + '</b> ' + t("up") + '</span>' +
                   (bad ? '&nbsp;·&nbsp;<span class="legend"><i style="background:#c62828"></i><b>' + bad + '</b> ' + t("down") + '</span>' : '') + '</span>' : '');
+
+    // v4.6 — restore any section's remembered collapsed state (per browser)
+    [].forEach.call(wrap.querySelectorAll("[data-collapse]"), function(btn){
+      var id = btn.getAttribute("data-collapse"), sec = btn.closest(".section");
+      if (!sec) return;
+      var collapsed = store.get("itoc_collapsed_" + id) === "1";
+      sec.classList.toggle("collapsed", collapsed);
+      btn.setAttribute("aria-expanded", String(!collapsed));
+    });
 
     renderAnn();
     applyStatic();
@@ -847,6 +871,16 @@ body.has-side .hero .container{grid-template-columns:1fr auto}
 
   /* ------------------------- click handling ------------------------- */
   document.addEventListener("click", function(e){
+    var collapseBtn = e.target.closest && e.target.closest(".collapse-btn");
+    if (collapseBtn){
+      var sec = collapseBtn.closest(".section");
+      if (sec){
+        var collapsed = sec.classList.toggle("collapsed");
+        collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+        store.set("itoc_collapsed_" + collapseBtn.getAttribute("data-collapse"), collapsed ? "1" : "0");
+      }
+      return;
+    }
     var act = e.target.closest && e.target.closest(".act");
     if (act){
       var kind = act.getAttribute("data-act");
